@@ -1,8 +1,30 @@
 {
   "name": "code-mv-director",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Deterministic code-driven animated Music Video toolkit and Agent Skill",
   "type": "module",
+  "author": "Xeayy",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Xeayy/code-mv-director.git"
+  },
+  "homepage": "https://github.com/Xeayy/code-mv-director#readme",
+  "bugs": {
+    "url": "https://github.com/Xeayy/code-mv-director/issues"
+  },
+  "keywords": [
+    "agent-skill",
+    "music-video",
+    "code-to-video",
+    "canvas-animation",
+    "p5js",
+    "ffmpeg",
+    "puppeteer"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "audit": "node scripts/contact_sheet.mjs",
     "render": "node scripts/render_parallel.mjs"
