@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Code-to-MV Director Starter Preview (v2.1)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #141312;
+      color: #faf7f0;
+      font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "Microsoft YaHei", serif;
+      overflow: hidden;
+    }
+    #stage {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 1080px;
+      height: 1920px;
+      transform-origin: center center;
+      overflow: hidden;
+      background: #faf7f0;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.7);
+    }
+    #mvCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    /* Cotton paper grain: pre-baked into a static Canvas PNG tile at startup (2x faster headless render than live SVG feTurbulence) */
+    #paperGrain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+      opacity: 0.18;
+      background-repeat: repeat;
+    }
+    #vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 48%, transparent 56%, rgba(38, 35, 34, 0.16) 100%);
+    }
+    /* Hybrid Layer 2: Safe-zone kinetic Chinese lyric typography (72% - 85% vertical zone) */
+    #lyricLayer {
+      position: absolute;
+      left: 7%;
+      right: 7%;
+      bottom: 16%;
+      text-align: center;
+      pointer-events: none;
+    }
+    #lyricText {
+      display: inline-block;
+      font-size: 46px;
+      font-weight: 600;
+      line-height: 1.55;
+      letter-spacing: 3.5px;
+      color: #262322;
+      padding: 12px 28px;
+      border-radius: 16px;
+      background: rgba(250, 247, 240, 0.86);
+      box-shadow: 0 8px 28px rgba(38, 35, 34, 0.14);
+      border: 1.5px solid rgba(38, 35, 34, 0.16);
+    }
+    #lyricText.darkBg {
+      color: #faf7f0;
+      background: rgba(28, 36, 48, 0.74);
+      border-color: rgba(250, 247, 240, 0.22);
+      text-shadow: 0 2px 12px rgba(15, 18, 24, 0.55);
+    }
+
+    /* Interactive Preview HUD (automatically hidden when ?render=1) */
+    #hud {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94vw, 860px);
+      background: rgba(24, 22, 21, 0.92);
+      border: 1px solid rgba(250, 247, 240, 0.16);
+      padding: 10px 16px;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 99;
+      font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+    }
+    .hud-row { display: flex; align-items: center; gap: 10px; }
+    #playBtn {
+      background: #da7756;
+      border: none;
+      color: #faf7f0;
+      padding: 7px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      min-width: 78px;
+    }
+    #actTag {
+      background: rgba(232, 141, 150, 0.18);
+      border: 1px solid rgba(232, 141, 150, 0.42);
+      color: #f8d2d6;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+    #scrubber { flex: 1; accent-color: #da7756; cursor: pointer; }
+    #beatDot { width: 10px; height: 10px; border-radius: 50%; background: #e88d96; opacity: 0.35; }
+    #timeLabel { font-variant-numeric: tabular-nums; color: #ede5d6; white-space: nowrap; }
+    #shotPills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .shot-pill {
+      background: rgba(250, 247, 240, 0.08);
+      color: #dcd4c6;
+      border: 1px solid rgba(250, 247, 240, 0.14);
+      padding: 3px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 11.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .shot-pill.active {
+      background: rgba(218, 119, 86, 0.30);
+      border-color: #da7756;
+      color: #fff5eb;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="mvCanvas" width="1080" height="1920"></canvas>
+    <div id="paperGrain"></div>
+    <div id="vignette"></div>
+    <div id="lyricLayer"><div id="lyricText"></div></div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-row">
+      <button id="playBtn">▶ 播放</button>
+      <span id="actTag">第一幕</span>
+      <div id="beatDot" title="Beat Pulse"></div>
+      <input id="scrubber" type="range" min="0" max="18" step="0.02" value="0" />
+      <span id="timeLabel">0:00.0 / 0:18.0</span>
+    </div>
+    <div id="shotPills"></div>
+  </div>
+
+  <audio id="songAudio" preload="auto"></audio>
+
+  <script type="module">
+    import { SONG_DATA } from "./song-data.js";
+    import { beatPulseAt } from "./fx.js";
+    import { SHOT_LIST, SHOT_CUTS, renderShot, getActiveShotInfo } from "./scenes.js";
+
+    const params = new URLSearchParams(location.search);
+    const isRenderMode = params.get("render") === "1";
+
+    const stage = document.getElementById("stage");
+    const canvas = document.getElementById("mvCanvas");
+    const ctx = canvas.getContext("2d");
+    const paperGrain = document.getElementById("paperGrain");
+    const lyricText = document.getElementById("lyricText");
+    const hud = document.getElementById("hud");
+    const playBtn = document.getElementById("playBtn");
+    const actTag = document.getElementById("actTag");
+    const scrubber = document.getElementById("scrubber");
+    const timeLabel = document.getElementById("timeLabel");
+    const beatDot = document.getElementById("beatDot");
+    const shotPills = document.getElementById("shotPills");
+    const audio = document.getElementById("songAudio");
+
+    // Pre-bake deterministic paper texture once at load
+    (function bakePaperGrain() {
+      const tile = document.createElement("canvas");
+      tile.width = 180;
+      tile.height = 180;
+      const tctx = tile.getContext("2d");
+      const img = tctx.createImageData(180, 180);
+      let s = 1337;
+      for (let i = 0; i < img.data.length; i += 4) {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        const v = 210 + ((s >>> 24) % 45);
+        img.data[i] = v;
+        img.data[i + 1] = v - 3;
+        img.data[i + 2] = v - 8;
+        img.data[i + 3] = 255;
+      }
+      tctx.putImageData(img, 0, 0);
+      paperGrain.style.backgroundImage = `url(${tile.toDataURL("image/png")})`;
+    })();
+
+    const totalDuration = SONG_DATA.duration || 18.0;
+    window.__MV_DURATION__ = totalDuration;
+    window.__MV_CUTS__ = SHOT_CUTS || SONG_DATA.cuts || [];
+
+    // IMPORTANT: Never preload audio in ?render=1 headless mode (prevents networkidle0 hangs on large WAV/MP3)
+    if (!isRenderMode && SONG_DATA.audioFile) {
+      audio.src = encodeURI(SONG_DATA.audioFile);
+    }
+
+    function fmtTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = (sec % 60).toFixed(1).padStart(4, "0");
+      return `${m}:${s}`;
+    }
+
+    function fitStage() {
+      if (isRenderMode) {
+        // Scale cleanly to match any headless viewport (e.g. 540x960 contact sheet, 720x1280 draft, or 1080x1920 HD)
+        const sx = window.innerWidth / 1080;
+        const sy = window.innerHeight / 1920;
+        stage.style.position = "fixed";
+        stage.style.left = "0";
+        stage.style.top = "0";
+        stage.style.transformOrigin = "top left";
+        stage.style.transform = sx === 1 && sy === 1 ? "none" : `scale(${sx}, ${sy})`;
+        return;
+      }
+      const hudHeight = hud.offsetHeight || 96;
+      const availH = Math.max(240, window.innerHeight - hudHeight - 28);
+      const availW = Math.max(240, window.innerWidth - 32);
+      const scale = Math.min(availW / 1080, availH / 1920, 1);
+      stage.style.position = "fixed";
+      stage.style.left = "50%";
+      stage.style.top = `${14 + availH / 2}px`;
+      stage.style.transformOrigin = "center center";
+      stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    }
+    window.addEventListener("resize", fitStage);
+    fitStage();
+
+    function updateLyricOverlay(t, pulse) {
+      const active = (SONG_DATA.lyrics || []).find((l) => t >= l.start && t < l.end);
+      if (!active) {
+        lyricText.style.opacity = "0";
+        lyricText.textContent = "";
+        return;
+      }
+      const fadeIn = Math.min(1, (t - active.start) / 0.24);
+      const fadeOut = Math.min(1, (active.end - t) / 0.18);
+      const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+      lyricText.textContent = active.text;
+      lyricText.style.opacity = String(alpha);
+      lyricText.style.transform = `translateY(${((1 - fadeIn) * 8).toFixed(2)}px) scale(${(1 + pulse * 0.014).toFixed(4)})`;
+
+      const shot = getActiveShotInfo(t);
+      const isDark = shot ? (shot.isDarkAt ? shot.isDarkAt(t) : Boolean(shot.darkBg)) : false;
+      lyricText.classList.toggle("darkBg", isDark);
+    }
+
+    window.renderAt = function renderAt(t) {
+      const clampedT = Math.max(0, Math.min(totalDuration, t));
+      const pulse = beatPulseAt(clampedT);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      renderShot(ctx, canvas.width, canvas.height, clampedT, pulse);
+      updateLyricOverlay(clampedT, pulse);
+      return pulse;
+    };
+
+    if (isRenderMode) {
+      hud.style.display = "none";
+      const startT = Number(params.get("t") || "0");
+      window.renderAt(startT);
+    } else {
+      scrubber.max = String(totalDuration);
+      let lastActiveShotId = -1;
+      const pillEls = (SHOT_LIST || []).map((shot) => {
+        const btn = document.createElement("button");
+        btn.className = "shot-pill";
+        btn.textContent = shot.title;
+        btn.onclick = () => seekTo(shot.start + 0.05);
+        shotPills.appendChild(btn);
+        return { shot, btn };
+      });
+      fitStage();
+
+      let playing = false;
+      let virtualT = 0;
+      let lastTick = performance.now();
+
+      function updateHud(t, pulse) {
+        timeLabel.textContent = `${fmtTime(t)} / ${fmtTime(totalDuration)}`;
+        beatDot.style.opacity = String(0.3 + pulse * 0.7);
+        beatDot.style.transform = `scale(${1 + pulse * 0.65})`;
+        const activeShot = getActiveShotInfo(t);
+        if (activeShot && activeShot.id !== lastActiveShotId) {
+          lastActiveShotId = activeShot.id;
+          actTag.textContent = activeShot.act || "";
+          for (const item of pillEls) {
+            const isAct = item.shot.id === activeShot.id;
+            item.btn.classList.toggle("active", isAct);
+            if (isAct) item.btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+          }
+        }
+      }
+
+      function togglePlay() {
+        playing = !playing;
+        playBtn.textContent = playing ? "⏸ 暂停" : "▶ 播放";
+        if (SONG_DATA.audioFile) {
+          if (playing) {
+            audio.currentTime = virtualT;
+            audio.play().catch(() => {});
+          } else {
+            audio.pause();
+          }
+        }
+      }
+
+      function seekTo(nextT) {
+        virtualT = Math.max(0, Math.min(totalDuration, nextT));
+        if (SONG_DATA.audioFile) audio.currentTime = virtualT;
+        scrubber.value = String(virtualT);
+        updateHud(virtualT, window.renderAt(virtualT));
+      }
+
+      function loop(now) {
+        const dt = (now - lastTick) / 1000;
+        lastTick = now;
+        if (playing) {
+          virtualT = SONG_DATA.audioFile && !audio.paused ? audio.currentTime : virtualT + dt;
+          if (virtualT >= totalDuration) {
+            virtualT = 0;
+            playing = false;
+            playBtn.textContent = "▶ 播放";
+            audio.pause();
+            audio.currentTime = 0;
+          }
+          scrubber.value = String(virtualT);
+          updateHud(virtualT, window.renderAt(virtualT));
+        }
+        requestAnimationFrame(loop);
+      }
+
+      playBtn.onclick = togglePlay;
+      scrubber.oninput = () => seekTo(Number(scrubber.value));
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+        else if (e.code === "ArrowRight") seekTo(virtualT + 5);
+        else if (e.code === "ArrowLeft") seekTo(virtualT - 5);
+      });
+
+      updateHud(0, window.renderAt(0));
+      requestAnimationFrame(loop);
+    }
+  </script>
+</body>
+</html>
