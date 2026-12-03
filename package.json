@@ -27,6 +27,7 @@
   },
   "scripts": {
     "audit": "node scripts/contact_sheet.mjs",
+    "cover": "node scripts/render_cover.mjs",
     "render": "node scripts/render_parallel.mjs"
   },
   "dependencies": {

@@ -53,7 +53,7 @@ You are an Animation Director and Principal Creative Technologist. Your mission 
 Locate the user's audio (`.mp3`/`.wav`) and lyrics (`.lrc`/`.srt` or timed text). Ask **ONE combined, concise message** covering:
 1. Storyline/Emotional arc (or propose 2 concrete narrative pitches derived from the lyrics).
 2. Art Style: Auto-recommend the best fit from [styles-cookbook.md](./references/styles-cookbook.md) (including **Style 0: Classic Claude 绘本手绘风** featuring the `#DA7756` terracotta Clawd aesthetic on warm `#FAF7F0` paper, plus 10 specialized styles).
-3. Protagonist & Motifs: Ask whether to use the classic **Clawd** rig (`drawClawd` in `templates/mv_starter/characters.js` — single `#DA7756` terracotta orange or the viral **orange `#DA7756` + sakura pink `#E88D96`** duo) or a custom rig, plus recurring props and elements to avoid.
+3. Protagonist & Motifs: Ask whether to use the classic **Clawd** rig (`drawClawd` in `templates/mv_starter/characters.js` — single `#DA7756` terracotta orange or the viral **orange `#DA7756` + sakura pink `#E88D96`** duo) or a custom rig, plus recurring props, elements to avoid, and optional Series Cover issue number (`VOL.XX`) / standalone poster idea.
 
 ### Stage 2: Audio Skeleton & Lyric Fusion
 Run [analyze_audio.py](./scripts/analyze_audio.py) on the audio + LRC file to extract `song-analysis.json` and `song-data.js`:
@@ -63,9 +63,10 @@ python scripts/analyze_audio.py --audio <song.wav|mp3> --lrc <song.lrc> --out-js
 - **Guard Against Trimmed/Edited Audio**: Always compare the actual audio duration (`duration`), `firstSoundSec`, and `drumsEnterSec` against any fetched LRC! Shortened/edited tracks often start singing immediately without an intro or run at a faster BPM. Verify phrase boundaries against the waveform before writing scenes.
 - Bind **camera cuts & story shifts** to lyric phrases; bind **micro-pushes, beat hops, particle bursts, and expanding rings** to `beats`, `downbeats`, and `accents`.
 
-### Stage 3: Director's Shot List
+### Stage 3: Director's Shot List & Series Cover Concept
 Present a clear Markdown table before coding scenes:
 - Protagonist Rig Specs & 4–5 Color Hex Palette.
+- **Series Cover Concept** (per [cover-design-guide.md](./references/cover-design-guide.md)): `VOL.XX | Frame Shape | Accent Palette | Standalone Hero Poster Composition` (70% unified series skeleton + 30% song-specific character/motif poster; need not be a screenshot of the MV).
 - `Shot ID | Time Range | Lyric | Visual Storytelling & Motif | Beat/Peak Sync | Transition`.
 
 ### Stage 4: Modular Build & Live Browser Preview (Segment-First for Long Songs)
@@ -74,6 +75,7 @@ Start from [templates/mv_starter/](./templates/mv_starter/) to build `mv/`:
 - `mv/characters.js`: Modular character drawing rigs.
 - `mv/fx.js`: Camera motion, beat helpers, and procedural atmosphere/particles.
 - `mv/scenes.js` (for full 3-minute songs, split cleanly into `scenes-act1.js`, `scenes-act2.js`, and dispatcher `scenes.js`): Shot renderers with offscreen background caching.
+- `mv/cover.html`: Standalone Series Video Cover built from [templates/mv_starter/cover.html](./templates/mv_starter/cover.html) keeping the unified paper base, hand-drawn double border, series pill, and 3:4 center safe zone (`13%–86%` Y) while expressing the song's distinct theme.
 - `mv/index.html`: Interactive preview player (play/pause, timeline scrubber, scrollable shot selector, keyboard shortcuts, and `?render=1&t=...` headless mode).
 - **Segment-First Preview Tip**: For songs >90 seconds, build and preview **Act I (~60s)** first over a local HTTP server (`python -m http.server`) so the user can confirm lyric sync, character charm, and kinetic pacing before you build Acts II & III.
 
@@ -82,16 +84,18 @@ Run [contact_sheet.mjs](./scripts/contact_sheet.mjs) to capture and stitch keyfr
 ```bash
 node scripts/contact_sheet.mjs --mv-dir mv --out-dir mv/audit --samples 16
 ```
-Inspect `contact_sheet_overview.png` and `contact_sheet_transitions.png` (delegate image reads to a read-only subagent in long coding sessions):
+Inspect `contact_sheet_overview.png`, `contact_sheet_transitions.png`, and `cover_preview.png` (automatically captured if `mv/cover.html` exists; delegate image reads to a read-only subagent in long coding sessions):
 - Are character proportions consistent, with zero arm-over-face overlaps in close poses and shared props properly centered?
 - Do Chinese subtitles render crisply (no tofu boxes), switch cleanly between light/dark pill contrast, and stay clear of faces?
 - Are transitions smooth rather than abrupt jumps, and is the full 9:16 portrait canvas properly framed (not clipped)?
+- Does `cover_preview.png` maintain the unified series skeleton (paper + double border + series pill) with all critical art & title inside the 3:4 profile crop safe zone?
 - Does every shot look handmade/textured with kinetic depth rather than flat geometry?
 Fix any defects in code and re-verify until **PASS**.
 
-### Stage 6: Parallel Chunked Export (Render Safety Gate)
-Only after user approval at the Render Safety Gate, run [render_parallel.mjs](./scripts/render_parallel.mjs):
+### Stage 6: Parallel Chunked Export & Cover Output (Render Safety Gate)
+Only after user approval at the Render Safety Gate, export both the series cover and final video:
 ```bash
+node scripts/render_cover.mjs --mv-dir mv
 node scripts/render_parallel.mjs --mv-dir mv --audio <song.wav|mp3> --out mv/final_mv.mp4 --width 1080 --height 1920 --fps 24 --workers 6 --chunk 300
 ```
 - **24fps Golden Ratio**: Default `24fps` pairs 2:1 with `12fps` hand-drawn line boil, cutting render time & disk usage by 20% compared to `30fps` while keeping motion smooth (pass `--fps 30` if explicitly requested).

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Code-to-MV Series Cover Builder</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #141312;
+      color: #faf7f0;
+      font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "Microsoft YaHei", serif;
+      overflow: hidden;
+    }
+    #stage {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 1080px;
+      height: 1920px;
+      transform-origin: center center;
+      overflow: hidden;
+      background: #faf7f0;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.7);
+    }
+    #coverCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #paperGrain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+      opacity: 0.20;
+      background-repeat: repeat;
+    }
+    #vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 48%, transparent 58%, rgba(38, 35, 34, 0.14) 100%);
+    }
+    /* Unified Series Typography Layer (locked inside 3:4 center safe zone: 13%..86% Y) */
+    #metaLayer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    #seriesPill {
+      position: absolute;
+      top: 268px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 24px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(38, 35, 34, 0.32);
+      background: rgba(250, 247, 240, 0.85);
+      color: #262322;
+      font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+    }
+    #titleLockup {
+      position: absolute;
+      left: 11%;
+      right: 11%;
+      bottom: 310px;
+      text-align: center;
+      color: #262322;
+    }
+    #songTitle {
+      font-size: 92px;
+      font-weight: 700;
+      letter-spacing: 12px;
+      line-height: 1.2;
+      margin-bottom: 18px;
+    }
+    #songSubtitle {
+      font-size: 30px;
+      letter-spacing: 6px;
+      color: rgba(38, 35, 34, 0.72);
+    }
+    #sealBadge {
+      position: absolute;
+      right: 120px;
+      bottom: 308px;
+      width: 68px;
+      height: 68px;
+      border: 3px solid #b83b32;
+      border-radius: 10px;
+      color: #b83b32;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.05;
+      transform: rotate(-4deg);
+      background: rgba(250, 247, 240, 0.75);
+    }
+    /* Preview-only 3:4 Douyin/XHS profile crop guide */
+    #cropGuide {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 240px;
+      height: 1440px;
+      border-top: 2px dashed rgba(218, 119, 86, 0.85);
+      border-bottom: 2px dashed rgba(218, 119, 86, 0.85);
+      pointer-events: none;
+      display: none;
+    }
+    #cropGuide::after {
+      content: "3:4 主页裁切安全区 (1080×1440)";
+      position: absolute;
+      top: 8px;
+      right: 18px;
+      font-family: system-ui, sans-serif;
+      font-size: 16px;
+      color: #da7756;
+      background: rgba(20, 19, 18, 0.82);
+      padding: 3px 10px;
+      border-radius: 6px;
+    }
+    #hud {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 22, 21, 0.92);
+      border: 1px solid rgba(250, 247, 240, 0.16);
+      padding: 8px 16px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: system-ui, sans-serif;
+      font-size: 13px;
+      z-index: 99;
+    }
+    #hud label { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="coverCanvas" width="1080" height="1920"></canvas>
+    <div id="paperGrain"></div>
+    <div id="vignette"></div>
+    <div id="metaLayer">
+      <div id="seriesPill">CODE MV · VOL.01</div>
+      <div id="titleLockup">
+        <div id="songTitle">示例歌名</div>
+        <div id="songSubtitle">纯代码手绘剧情 MV</div>
+      </div>
+      <div id="sealBadge">手<br>绘</div>
+    </div>
+    <div id="cropGuide"></div>
+  </div>
+
+  <div id="hud">
+    <span>系列封面预览</span>
+    <label><input type="checkbox" id="toggleGuide" checked /> 显示 3:4 主页安全框</label>
+  </div>
+
+  <script type="module">
+    import { drawClawd, mulberry32, wobblyLine, wobblyCircle, drawWatercolorBlotch, drawApple } from "./characters.js";
+    import { drawBokeh, drawFloatingMotes } from "./fx.js";
+
+    // === 1. Per-Song Cover Config (30% Distinctive Accent inside 70% Unified Skeleton) ===
+    const COVER_CONFIG = {
+      vol: "CODE MV · VOL.01",
+      title: "示例歌名",
+      subtitle: "原唱 · 手绘代码剧情 MV",
+      sealText: "手\n绘",
+      paperColor: "#FAF7F0",
+      inkColor: "#262322",
+      accentColor: "#DA7756",
+      secondaryColor: "#E88D96",
+      windowBgTop: "#2A394A",
+      windowBgBot: "#6E8A99",
+      frameShape: "arch", // "arch" | "polaroid" | "moon_mirror" | "envelope"
+      seed: 2026,
+    };
+
+    const params = new URLSearchParams(location.search);
+    const isRender = params.get("render") === "1";
+
+    const stage = document.getElementById("stage");
+    const canvas = document.getElementById("coverCanvas");
+    const ctx = canvas.getContext("2d");
+    const cropGuide = document.getElementById("cropGuide");
+    const toggleGuide = document.getElementById("toggleGuide");
+    const hud = document.getElementById("hud");
+
+    document.getElementById("seriesPill").textContent = COVER_CONFIG.vol;
+    document.getElementById("songTitle").textContent = COVER_CONFIG.title;
+    document.getElementById("songSubtitle").textContent = COVER_CONFIG.subtitle;
+    document.getElementById("sealBadge").innerHTML = COVER_CONFIG.sealText.replace("\n", "<br>");
+    document.getElementById("sealBadge").style.borderColor = COVER_CONFIG.accentColor;
+    document.getElementById("sealBadge").style.color = COVER_CONFIG.accentColor;
+
+    // Pre-bake cotton paper grain once
+    (function bakePaperGrain() {
+      const tile = document.createElement("canvas");
+      tile.width = 180;
+      tile.height = 180;
+      const tctx = tile.getContext("2d");
+      const img = tctx.createImageData(180, 180);
+      const rng = mulberry32(9911);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = 226 + Math.floor((rng() - 0.5) * 44);
+        img.data[i] = v;
+        img.data[i + 1] = v - 3;
+        img.data[i + 2] = v - 9;
+        img.data[i + 3] = 255;
+      }
+      tctx.putImageData(img, 0, 0);
+      document.getElementById("paperGrain").style.backgroundImage = `url(${tile.toDataURL()})`;
+    })();
+
+    function fitStage() {
+      if (isRender) {
+        stage.style.left = "0";
+        stage.style.top = "0";
+        stage.style.transformOrigin = "top left";
+        stage.style.transform = `scale(${window.innerWidth / 1080}, ${window.innerHeight / 1920})`;
+        return;
+      }
+      const s = Math.min(window.innerWidth / 1080, (window.innerHeight - 64) / 1920, 1);
+      stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+    }
+    window.addEventListener("resize", fitStage);
+    fitStage();
+
+    function traceHeroClip(cx, cy, w, h, shape, rng) {
+      ctx.beginPath();
+      if (shape === "moon_mirror") {
+        const r = Math.min(w, h) * 0.48;
+        for (let i = 0; i <= 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          const rr = r + (rng() - 0.5) * 2.2;
+          const px = cx + Math.cos(a) * rr;
+          const py = cy + Math.sin(a) * rr;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      } else if (shape === "arch") {
+        const x0 = cx - w / 2, x1 = cx + w / 2, yBot = cy + h / 2, r = w / 2;
+        ctx.moveTo(x0, yBot);
+        ctx.lineTo(x0, cy - h / 2 + r);
+        ctx.arc(cx, cy - h / 2 + r, r, Math.PI, 0, false);
+        ctx.lineTo(x1, yBot);
+        ctx.closePath();
+      } else {
+        // polaroid / envelope rectangular window
+        const x0 = cx - w / 2, y0 = cy - h / 2;
+        ctx.rect(x0, y0, w, h);
+      }
+    }
+
+    function drawCover() {
+      const W = 1080, H = 1920;
+      const rng = mulberry32(COVER_CONFIG.seed);
+
+      // 1. Unified cream paper base + subtle corner watercolor washes
+      ctx.fillStyle = COVER_CONFIG.paperColor;
+      ctx.fillRect(0, 0, W, H);
+      drawWatercolorBlotch(ctx, 180, 320, 240, "rgba(218, 119, 86, 0.08)", rng, 3);
+      drawWatercolorBlotch(ctx, 880, 1520, 260, "rgba(232, 141, 150, 0.09)", rng, 3);
+
+      // 2. Unified Double Hand-Drawn Ink Border (70% series identity)
+      ctx.strokeStyle = COVER_CONFIG.inkColor;
+      ctx.lineWidth = 4;
+      const m = 66;
+      wobblyLine(ctx, m, m, W - m, m, rng, 2.2, 12);
+      wobblyLine(ctx, W - m, m, W - m, H - m, rng, 2.2, 16);
+      wobblyLine(ctx, W - m, H - m, m, H - m, rng, 2.2, 12);
+      wobblyLine(ctx, m, H - m, m, m, rng, 2.2, 16);
+
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = "rgba(38, 35, 34, 0.48)";
+      const m2 = 82;
+      wobblyLine(ctx, m2, m2, W - m2, m2, rng, 1.5, 12);
+      wobblyLine(ctx, W - m2, m2, W - m2, H - m2, rng, 1.5, 16);
+      wobblyLine(ctx, W - m2, H - m2, m2, H - m2, rng, 1.5, 12);
+      wobblyLine(ctx, m2, H - m2, m2, m2, rng, 1.5, 16);
+
+      // 3. Center Hero Illustration Window (inside 3:4 safe zone)
+      const cx = W / 2, cy = 835, hw = 740, hh = 860;
+      ctx.save();
+      traceHeroClip(cx, cy, hw, hh, COVER_CONFIG.frameShape, rng);
+      ctx.clip();
+
+      const sky = ctx.createLinearGradient(0, cy - hh / 2, 0, cy + hh / 2);
+      sky.addColorStop(0, COVER_CONFIG.windowBgTop);
+      sky.addColorStop(1, COVER_CONFIG.windowBgBot);
+      ctx.fillStyle = sky;
+      ctx.fillRect(cx - hw / 2 - 10, cy - hh / 2 - 10, hw + 20, hh + 20);
+
+      // Atmospheric bokeh & floating motes inside window
+      drawBokeh(ctx, W, H, 1.5, { count: 9, rgb: "255, 224, 175", alpha: 0.22, yMin: 0.2, yMax: 0.65 });
+      drawFloatingMotes(ctx, W, H, 2.0, 0.25, 22, "rgba(250, 247, 240, 0.45)", rng, true);
+
+      // Soft hill ground inside window
+      ctx.fillStyle = "rgba(38, 35, 34, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + hh * 0.48, hw * 0.65, 180, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Standalone Poster Pose: Dual Clawd protagonists + symbolic prop
+      drawClawd(ctx, 0.4, {
+        x: cx - 120, y: cy + 315, scale: 1.95,
+        color: COVER_CONFIG.accentColor, pose: "stand", emotion: "happy",
+        lookDir: 1, beatPulse: 0.1, shotIndex: 1
+      });
+      drawClawd(ctx, 0.4, {
+        x: cx + 125, y: cy + 315, scale: 1.85,
+        color: COVER_CONFIG.secondaryColor, pose: "stand", emotion: "shy",
+        lookDir: -1, beatPulse: 0.1, shotIndex: 2
+      });
+      drawApple(ctx, cx, cy + 280, 1.4, rng);
+      ctx.restore();
+
+      // Hand-inked Hero Frame Stroke
+      ctx.strokeStyle = COVER_CONFIG.inkColor;
+      ctx.lineWidth = 5;
+      traceHeroClip(cx, cy, hw, hh, COVER_CONFIG.frameShape, rng);
+      ctx.stroke();
+    }
+
+    drawCover();
+    window.renderCover = drawCover;
+
+    if (isRender) {
+      hud.style.display = "none";
+      cropGuide.style.display = "none";
+    } else {
+      cropGuide.style.display = toggleGuide.checked ? "block" : "none";
+      toggleGuide.onchange = () => {
+        cropGuide.style.display = toggleGuide.checked ? "block" : "none";
+      };
+    }
+  </script>
+</body>
+</html>

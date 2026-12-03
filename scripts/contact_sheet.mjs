@@ -213,6 +213,14 @@ async function main() {
       );
     }
 
+    if (fs.existsSync(path.join(mvDir, "cover.html"))) {
+      await page.bringToFront();
+      await page.setViewport({ width, height, deviceScaleFactor: 1 });
+      await page.goto(`http://127.0.0.1:${port}/cover.html?render=1`, { waitUntil: "networkidle0" });
+      await page.evaluate(() => document.fonts?.ready);
+      await page.screenshot({ path: path.join(outDir, "cover_preview.png") });
+    }
+
     console.log(`[OK] Contact sheets generated in: ${outDir}`);
   } finally {
     await browser.close();
