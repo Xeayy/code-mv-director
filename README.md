@@ -1,45 +1,142 @@
-# Code-to-MV Director v2.1 备份与使用指南
+# Code-to-MV Director (v2.1)
 
-这是一个整合了社区三大代码动画/MV 最佳实践（`painted-animation`、`Joker-chichi/claude-mv-skill`、`Win-Hao/music-mv` 及 `HyperFrames` 双层渲染架构）并经过完整 3 分钟全高清 MV 实战打磨的生产级 Agent Skill 包。
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18.0-339933.svg)](https://nodejs.org/)
+[![Agent Skill](https://img.shields.io/badge/Format-Agent%20Skill-orange.svg)](./SKILL.md)
 
-## 一、 目录结构
+**Turn any existing song (audio + LRC lyrics) into a deterministic, story-driven, beat-locked animated Music Video (MV) and unified series cover—100% through code.**
 
-- `SKILL.md`：核心导演法则、双层渲染与无头避坑规范、6 阶段执行流程
-- `references/styles-cookbook.md`：Style 0（经典 Claude 绘本风）+ 10 大代码画风配方与构图/排版安全规范
-- `references/cover-design-guide.md`：系列统一视频封面规范（70% 统一画册骨架 + 30% 单曲个性概念海报 + 3:4 主页裁切安全区）
-- `scripts/analyze_audio.py`：音频骨架分析（支持单/立体声 WAV 原生解码、`scipy` 频谱通量精细 BPM/重拍/强音提取、自动探测 `imageio_ffmpeg`）+ LRC 合并脚本
-- `scripts/contact_sheet.mjs`：无头浏览器自动截取总览、转场与封面自检接触表（自动探测本机 Chrome/Edge、标签页置前防死锁）
-- `scripts/render_cover.mjs`：自动导出系列封面 `cover.png`（9:16）与 `cover_3x4.png`（3:4 主页裁切版）
-- `scripts/render_parallel.mjs`：独立多进程并发分片渲染 + 实时 FPS/ETA 进度 + 自动探测 Chrome/Edge 与 FFmpeg/`imageio_ffmpeg` + 可选 `--clean-frames` 清理临时帧
-- `templates/mv_starter/`：实战升级版混合双层 MV 工程模板（含 `cover.html` 系列封面生成器、`fx.js` 运镜与粒子库、升级版双 Clawd Rig、预烘焙纸纹与自适应视口 `index.html`）
+> 用纯代码（Canvas / `p5.js` / `p5.brush` + HTML/CSS/SVG 双层架构 + 无头并发渲染）将已有歌曲（音频 + LRC 歌词）创作为**帧级确定、故事连贯、卡点精准**的手绘风动画 MV 与系列统一封面，零扩散视频模型依赖。
 
-## 二、 如何安装到你的 AI 编程工具
+---
 
-### 1. 安装到 Antigravity
-- **全局生效**：将整个 `code-mv-director` 文件夹复制到 `C:\Users\<你的用户名>\.gemini\config\skills\code-mv-director\`
-- **单项目生效**：复制到具体工作区下的 `.agents\skills\code-mv-director\`
+## Key Features / 核心特性
 
-### 2. 安装到 Claude Code / Cursor / Codex
-- 复制到 `~/.claude/skills/code-mv-director/`
+- **Deterministic Virtual Clock (`window.renderAt(t)`)** — Bans wall-clock timers and unseeded `Math.random()`. Uses `Math.floor(t * 12)` (`12fps` hand-drawn line boil) + seeded PRNG (`mulberry32`) so every frame is bit-identical across preview and multi-worker headless export.
+- **Hybrid Two-Layer Architecture & Headless Hygiene** — Layer 1 renders worlds, modular character rigs (`drawClawd` & `drawCharacter`), and procedural weather/camera FX on Canvas; Layer 2 handles crisp kinetic lyric typography and a **pre-baked `180×180` paper grain overlay** (`#paperGrain`) with zero heavy CSS filters (`feTurbulence` / `backdrop-filter: blur`).
+- **11 Curated Procedural Art Styles (`references/styles-cookbook.md`)** — From **Style 0: Classic Clawd & Ink** (single `#DA7756` terracotta or orange `#DA7756` + sakura pink `#E88D96`/`#E88D9E` duo) to Watercolour, Chinese Ink Wash, Shadow Play, Ukiyo-e Woodblock, Pixel Art, Paper Collage, Crayon Picture Book, Risograph Print, 1930s Rubber-Hose, and Continuous One-Stroke Line Art.
+- **Audio Skeleton & LRC Fusion (`scripts/analyze_audio.py`)** — Extracts BPM, beat grid, downbeats, strong accents, energy curve, `firstSoundSec`, and `drumsEnterSec` (with graceful tiers: `librosa`, `numpy + scipy` spectral flux, pure-stdlib WAV PCM, or LRC fallback).
+- **Visual Self-Audit Contact Sheets (`scripts/contact_sheet.mjs`)** — Automatically captures an overview contact sheet, transition strips around scene cuts, and cover preview (`audit/cover_preview.png`), complete with Chrome/Edge auto-detection and `bringToFront()` background-tab deadlock prevention.
+- **70/30 Unified Series Video Cover System (`cover.html` + `scripts/render_cover.mjs`)** — Exports both `1080×1920` (`cover.png`) and `1080×1440` (`cover_3x4.png`) center crops locked inside the Douyin/Xiaohongshu `3:4` profile-grid safe zone (`13%–86%` Y).
+- **Chunked Parallel Export + FFmpeg Muxer (`scripts/render_parallel.mjs`)** — Isolated headless browser per chunk, live FPS/ETA progress, `24fps` golden ratio paired 2:1 with `12fps` boil, automatic FFmpeg / Python `imageio_ffmpeg` detection, and `--clean-frames`.
 
-## 三、 本机运行依赖（轻量推荐）
+---
 
-1. **Node.js (v18+) + 轻量 Puppeteer（免下载 200MB Chromium）**：
-   若本机已安装 Chrome 或 Edge，直接跳过 Chromium 下载（几秒装完，脚本会自动探测本机浏览器）：
-   ```powershell
-   $env:PUPPETEER_SKIP_DOWNLOAD="true"; npm install
-   ```
-2. **FFmpeg（用于最终合成音频与 MP4）**：
-   脚本会自动优先查找全局 `ffmpeg`，若未安装则自动尝试复用 Python 的 `imageio_ffmpeg` 内置二进制；也可随时一键全局安装（Windows）：
-   ```powershell
-   winget install Gyan.FFmpeg
-   ```
-3. **Python（推荐 `numpy` + `scipy`，可选 `librosa`）**：
-   `scripts/analyze_audio.py` 装有 `numpy + scipy` 即可运行高精度频谱通量 BPM 与低频底鼓重拍检测；零依赖环境下也支持单/立体声 WAV 原生解析。
+## Repository Structure / 目录结构
 
-## 四、 快速测试启动模板
+```text
+code-mv-director/
+├── SKILL.md                          # Core Agent Skill prompt & 6-stage director contract
+├── package.json                      # Node scripts (audit, cover, render) & Puppeteer dep
+├── LICENSE                           # MIT License
+├── CONTRIBUTING.md                   # Contribution guidelines
+├── references/
+│   ├── styles-cookbook.md            # Style 0 + Styles 1–10 recipes & safe-zone typography rules
+│   └── cover-design-guide.md         # 70/30 unified series cover & 3:4 profile crop spec
+├── scripts/
+│   ├── analyze_audio.py              # BPM / beat / accent / LRC extractor
+│   ├── contact_sheet.mjs             # Overview + transition + cover audit contact sheets
+│   ├── render_cover.mjs              # 9:16 cover.png + 3:4 cover_3x4.png exporter
+│   └── render_parallel.mjs           # Chunked multi-worker headless renderer + FFmpeg muxer
+└── templates/mv_starter/
+    ├── index.html                    # Interactive player + ?render=1 headless frame driver
+    ├── cover.html                    # Standalone interactive + ?render=1 series cover builder
+    ├── characters.js                 # Modular drawClawd() & drawCharacter() rigs + PRNG/boil utils
+    ├── fx.js                         # Offscreen backdrop cache, camera drift, beat/particle helpers
+    ├── scenes.js                     # Example 3-shot storyboard starter
+    └── song-data.js                  # Sample song skeleton schema
+```
 
+---
+
+## Installation as an Agent Skill / 作为 Agent Skill 安装
+
+### Antigravity
+- **Global install** (available across workspaces):
+  - **macOS / Linux**: copy this folder to `~/.gemini/config/skills/code-mv-director/`
+  - **Windows**: copy this folder to `%USERPROFILE%\.gemini\config\skills\code-mv-director\`
+- **Workspace-only install**: copy into `<your-project>/.agents/skills/code-mv-director/`
+
+### Claude Code / Cursor / Codex
+- Copy this folder to `~/.claude/skills/code-mv-director/` (or `<your-project>/.claude/skills/code-mv-director/`).
+
+---
+
+## Local Runtime Setup / 本地运行依赖
+
+### 1. Node.js (v18+) & Lightweight Puppeteer
+If Chrome or Microsoft Edge is already installed on your machine, skip downloading the ~200 MB bundled Chromium—the scripts auto-detect Chrome/Edge automatically:
+
+```bash
+# macOS / Linux (bash/zsh)
+PUPPETEER_SKIP_DOWNLOAD=true npm install
+```
+
+```powershell
+# Windows (PowerShell)
+$env:PUPPETEER_SKIP_DOWNLOAD="true"; npm install
+```
+
+*(Optionally set `PUPPETEER_EXECUTABLE_PATH` to use a custom browser binary.)*
+
+### 2. FFmpeg (Required for final MP4 muxing & MP3 decoding)
+`analyze_audio.py` and `render_parallel.mjs` search for `ffmpeg` on `PATH` first, then fall back to Python's `imageio_ffmpeg` package:
+
+- **Windows**: `winget install Gyan.FFmpeg`
+- **macOS**: `brew install ffmpeg`
+- **Ubuntu / Debian**: `sudo apt install ffmpeg`
+- **Python fallback**: `pip install imageio-ffmpeg`
+
+### 3. Python 3 (Recommended: `numpy` + `scipy`, optional `librosa`)
+```bash
+pip install numpy scipy
+# Optional for librosa tier:
+pip install librosa
+```
+*(Pure Python stdlib also decodes 16-bit mono/stereo WAV files with zero extra packages.)*
+
+---
+
+## Quick Start / 快速体验模板
+
+### 1. Preview the Starter MV & Series Cover
 ```bash
 python -m http.server 8765 --directory templates/mv_starter
 ```
-浏览器打开 `http://127.0.0.1:8765/index.html` 即可体验自带镜头快捷跳转、空格/方向键控速、12fps 呼吸抖线、微运镜与预烘焙纸纹的演示动画。
+Open in your browser:
+- Starter MV player: `http://127.0.0.1:8765/index.html` (supports shot jump buttons, Play/Pause, `Space` & arrow keys)
+- Series Cover builder: `http://127.0.0.1:8765/cover.html` (supports toggling the 3:4 profile crop safe-zone guide)
+
+### 2. End-to-End Production Commands (6-Stage Pipeline)
+```bash
+# Stage 2: Extract audio beats, accents, and timed lyrics
+python scripts/analyze_audio.py --audio path/to/song.mp3 --lrc path/to/song.lrc \
+  --out-json mv/song-analysis.json --out-js mv/song-data.js
+
+# Stage 5: Capture overview, transition, and cover contact sheets for visual audit
+node scripts/contact_sheet.mjs --mv-dir mv --out-dir mv/audit --samples 16
+
+# Stage 6: Export 9:16 + 3:4 series covers and parallel-render final 1080x1920 @ 24fps MP4
+node scripts/render_cover.mjs --mv-dir mv
+node scripts/render_parallel.mjs --mv-dir mv --audio path/to/song.mp3 \
+  --out mv/final_mv.mp4 --width 1080 --height 1920 --fps 24 --workers 6 --chunk 300 --clean-frames
+```
+
+Run `--help` on any script (`analyze_audio.py`, `contact_sheet.mjs`, `render_cover.mjs`, `render_parallel.mjs`) to view all CLI flags.
+
+---
+
+## Copyright & Responsible Use / 版权与合规说明
+
+- This repository contains **code, templates, and documentation only**—no copyrighted music files, third-party lyrics, or pre-rendered videos are distributed here.
+- Users are responsible for supplying audio and lyrics they own or are authorized to use when generating MVs.
+
+---
+
+## Acknowledgments / 灵感与致谢
+
+Synthesized and hardened from community code-animation & MV workflows including `painted-animation`, `Joker-chichi/claude-mv-skill`, `Win-Hao/music-mv`, `HyperFrames`, and `debuu0007/generative-painting-skills`.
+
+## License
+
+[MIT](./LICENSE)

@@ -67,7 +67,7 @@ async function loadPuppeteer() {
   try {
     return (await import("puppeteer")).default;
   } catch {
-    console.error("[ERROR] `puppeteer` not installed. Run `$env:PUPPETEER_SKIP_DOWNLOAD='true'; npm install` inside code-mv-director first.");
+    console.error("[ERROR] `puppeteer` not installed. Run `PUPPETEER_SKIP_DOWNLOAD=true npm install` (PowerShell: `$env:PUPPETEER_SKIP_DOWNLOAD='true'; npm install`) first.");
     process.exit(1);
   }
 }
@@ -80,8 +80,22 @@ async function main() {
       width: { type: "string", default: "1080" },
       height: { type: "string", default: "1920" },
       "also-34": { type: "boolean", default: true },
+      help: { type: "boolean", short: "h", default: false },
     },
   });
+
+  if (values.help) {
+    console.log(`Usage: node scripts/render_cover.mjs [options]
+
+Options:
+  --mv-dir <dir>     MV directory containing cover.html (default: "mv")
+  --out <path>       Output PNG path (default: "<mv-dir>/cover.png")
+  --width <px>       Cover width (default: 1080)
+  --height <px>      Cover height (default: 1920)
+  --no-also-34       Skip exporting 1080x1440 3:4 center crop (cover_3x4.png)
+  -h, --help         Show this help message`);
+    return;
+  }
 
   const mvDir = path.resolve(values["mv-dir"]);
   const coverHtml = path.join(mvDir, "cover.html");

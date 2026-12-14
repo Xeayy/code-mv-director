@@ -6,8 +6,12 @@ Thumbs.db
 .magpie-library
 _frames/
 audit/
+*.log
 *.mp4
 *.mov
 *.wav
 *.mp3
+song-analysis.json
+cover.png
+cover_3x4.png
 !templates/**

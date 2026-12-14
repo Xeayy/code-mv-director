@@ -126,8 +126,23 @@ async function main() {
       height: { type: "string", default: "960" },
       samples: { type: "string", default: "16" },
       cuts: { type: "string", default: "" },
+      help: { type: "boolean", short: "h", default: false },
     },
   });
+
+  if (values.help) {
+    console.log(`Usage: node scripts/contact_sheet.mjs [options]
+
+Options:
+  --mv-dir <dir>     MV project directory containing index.html (default: "mv")
+  --out-dir <dir>    Output directory for contact sheets (default: "mv/audit")
+  --width <px>       Cell capture width (default: 540)
+  --height <px>      Cell capture height (default: 960)
+  --samples <n>      Number of overview frames (default: 16)
+  --cuts <csv>       Comma-separated cut timestamps in seconds
+  -h, --help         Show this help message`);
+    return;
+  }
 
   const mvDir = path.resolve(values["mv-dir"]);
   const outDir = path.resolve(values["out-dir"]);

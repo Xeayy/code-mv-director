@@ -1,6 +1,6 @@
 /**
- * Shared FX library for 《我们俩》 MV: cached backdrops, deterministic camera,
- * beat/intensity helpers and hand-painted particle systems.
+ * Shared FX library for Code-to-MV Director starter template:
+ * cached backdrops, deterministic camera, beat/intensity helpers and hand-painted particle systems.
  * Everything is a pure function of song time t (no wall clock, no Math.random).
  */
 import { SONG_DATA } from "./song-data.js";

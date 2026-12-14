@@ -149,8 +149,28 @@ async function main() {
       duration: { type: "string", default: "0" },
       ffmpeg: { type: "string", default: "" },
       "clean-frames": { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
     },
   });
+
+  if (values.help) {
+    console.log(`Usage: node scripts/render_parallel.mjs [options]
+
+Options:
+  --mv-dir <dir>     MV directory containing index.html (default: "mv")
+  --audio <path>     Audio file (.mp3/.wav) to mux into final MP4
+  --out <path>       Output MP4 path (default: "mv/final_mv.mp4")
+  --width <px>       Viewport width (default: 1080)
+  --height <px>      Viewport height (default: 1920)
+  --fps <n>          Target frame rate (default: 24)
+  --workers <n>      Concurrent headless browser workers (default: 4)
+  --chunk <n>        Frames per chunk before browser recycle (default: 300)
+  --duration <sec>   Override song duration in seconds (default: auto from window.__MV_DURATION__)
+  --ffmpeg <path>    Explicit ffmpeg binary path (auto-detected by default)
+  --clean-frames     Delete _frames/ PNG sequence after successful MP4 export
+  -h, --help         Show this help message`);
+    return;
+  }
 
   const mvDir = path.resolve(values["mv-dir"]);
   const outMp4 = path.resolve(values.out);
