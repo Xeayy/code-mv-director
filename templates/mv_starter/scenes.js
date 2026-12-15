@@ -66,14 +66,13 @@ export function renderShot(ctx, width, height, t, beatPulse) {
     ctx.drawImage(bg, 0, 0, width, height);
     const rng = mulberry32(20000 + boilTick);
 
-    const rippleR = 40 + ((localT * 90) % 240);
-    ctx.strokeStyle = `rgba(245, 239, 230, ${0.55 - (rippleR / 280) * 0.5})`;
-    ctx.lineWidth = 3;
-    wobblyCircle(ctx, width * 0.5, height * 0.62, rippleR, rng, 3, 24);
-    ctx.stroke();
-
-    const boatX = width * (0.25 + easeOutCubic(localT / 6.0) * 0.52);
+    const boatX = width * (0.30 + easeOutCubic(localT / 6.0) * 0.36);
     const boatY = height * 0.61 + Math.sin(t * 3.5) * 8;
+    const rippleR = 42 + ((localT * 90) % 220);
+    ctx.strokeStyle = `rgba(245, 239, 230, ${0.55 - (rippleR / 262) * 0.5})`;
+    ctx.lineWidth = 3;
+    wobblyCircle(ctx, boatX, height * 0.625, rippleR, rng, 3, 24);
+    ctx.stroke();
     ctx.save();
     ctx.translate(boatX, boatY);
     ctx.rotate(Math.sin(t * 2.5) * 0.06);

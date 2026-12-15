@@ -31,6 +31,6 @@
     "render": "node scripts/render_parallel.mjs"
   },
   "dependencies": {
-    "puppeteer": "^23.0.0"
+    "puppeteer": "^24.15.0"
   }
 }

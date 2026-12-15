@@ -8,6 +8,12 @@
 
 > 用纯代码（Canvas / `p5.js` / `p5.brush` + HTML/CSS/SVG 双层架构 + 无头并发渲染）将已有歌曲（音频 + LRC 歌词）创作为**帧级确定、故事连贯、卡点精准**的手绘风动画 MV 与系列统一封面，零扩散视频模型依赖。
 
+## Starter Visual Preview / 模板效果预览
+
+| Storyboard Contact Sheet (`contact_sheet.mjs`) | Unified Series Cover (`render_cover.mjs`) |
+| :---: | :---: |
+| <img src="./docs/starter_overview.png" alt="Starter Storyboard Overview" width="420" /> | <img src="./docs/starter_cover.png" alt="Unified Series Cover Preview" width="240" /> |
+
 ---
 
 ## Key Features / 核心特性
@@ -30,6 +36,7 @@ code-mv-director/
 ├── package.json                      # Node scripts (audit, cover, render) & Puppeteer dep
 ├── LICENSE                           # MIT License
 ├── CONTRIBUTING.md                   # Contribution guidelines
+├── docs/                             # Visual previews for README
 ├── references/
 │   ├── styles-cookbook.md            # Style 0 + Styles 1–10 recipes & safe-zone typography rules
 │   └── cover-design-guide.md         # 70/30 unified series cover & 3:4 profile crop spec

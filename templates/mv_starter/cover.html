@@ -316,18 +316,18 @@
       ctx.ellipse(cx, cy + hh * 0.48, hw * 0.65, 180, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Standalone Poster Pose: Dual Clawd protagonists + symbolic prop
+      // Standalone Poster Pose: Dual Clawd protagonists + symbolic prop (clean separation, zero arm overlap)
       drawClawd(ctx, 0.4, {
-        x: cx - 120, y: cy + 315, scale: 1.95,
-        color: COVER_CONFIG.accentColor, pose: "stand", emotion: "happy",
+        x: cx - 152, y: cy + 308, scale: 1.74,
+        color: COVER_CONFIG.accentColor, scarfColor: "#485E6B", pose: "stand", emotion: "happy",
         lookDir: 1, beatPulse: 0.1, shotIndex: 1
       });
       drawClawd(ctx, 0.4, {
-        x: cx + 125, y: cy + 315, scale: 1.85,
-        color: COVER_CONFIG.secondaryColor, pose: "stand", emotion: "shy",
+        x: cx + 152, y: cy + 308, scale: 1.66,
+        color: COVER_CONFIG.secondaryColor, hairpinColor: "#FAF7F0", pose: "stand", emotion: "shy",
         lookDir: -1, beatPulse: 0.1, shotIndex: 2
       });
-      drawApple(ctx, cx, cy + 280, 1.4, rng);
+      drawApple(ctx, cx, cy + 362, 1.15, rng);
       ctx.restore();
 
       // Hand-inked Hero Frame Stroke
