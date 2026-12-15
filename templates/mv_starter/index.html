@@ -147,7 +147,7 @@
 
   <div id="hud">
     <div class="hud-row">
-      <button id="playBtn">▶ 播放</button>
+      <button id="playBtn">▶ Play / 播放</button>
       <span id="actTag">第一幕</span>
       <div id="beatDot" title="Beat Pulse"></div>
       <input id="scrubber" type="range" min="0" max="18" step="0.02" value="0" />
@@ -307,7 +307,7 @@
 
       function togglePlay() {
         playing = !playing;
-        playBtn.textContent = playing ? "⏸ 暂停" : "▶ 播放";
+        playBtn.textContent = playing ? "⏸ Pause / 暂停" : "▶ Play / 播放";
         if (SONG_DATA.audioFile) {
           if (playing) {
             audio.currentTime = virtualT;
@@ -333,7 +333,7 @@
           if (virtualT >= totalDuration) {
             virtualT = 0;
             playing = false;
-            playBtn.textContent = "▶ 播放";
+            playBtn.textContent = "▶ Play / 播放";
             audio.pause();
             audio.currentTime = 0;
           }
